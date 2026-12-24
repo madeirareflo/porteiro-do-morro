@@ -1,0 +1,19 @@
+# Builds, SDKs e chaves privadas (NUNCA publicar no GitHub)
+android/
+native/
+*.apk
+*.apk.idsig
+*.jks
+*.keystore
+*.exe
+*.dll
+*.pdb
+*.log
+icon.ico
+
+# Sistema / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

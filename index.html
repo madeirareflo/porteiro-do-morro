@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#080a12" />
+  <title>Porteiro do Morro — Inspeção 3D</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- MIRA CENTRAL & DICA DE INSPEÇÃO -->
+  <div id="crosshair-wrap" class="hidden">
+    <div id="crosshair"></div>
+    <div id="inspect-hint" class="hidden"></div>
+  </div>
+
+  <!-- BARRA SUPERIOR DO HUD -->
+  <header id="top-hud" class="hidden">
+    <div class="hud-left">
+      <div class="hud-pill day-pill">
+        <span class="label">TURNO</span>
+        <strong id="hud-day">1</strong>
+      </div>
+      <div class="hud-pill">
+        <span class="label">CARRO</span>
+        <strong id="hud-car-count">1 / 5</strong>
+      </div>
+      <div class="hud-pill score-pill">
+        <span class="label">PONTOS</span>
+        <strong id="hud-score">0</strong>
+      </div>
+      <div class="hud-pill lives-pill" title="Moral da Comunidade">
+        <span class="label">MORAL</span>
+        <strong id="hud-lives">❤️❤️❤️</strong>
+      </div>
+    </div>
+
+    <div class="hud-center">
+      <div id="cam-mode-indicator">
+        Visão: <strong id="hud-cam-name">Clique no 3D p/ travar mouse (FPS)</strong>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <span id="hud-fps" class="fps-badge">60 FPS</span>
+      <button id="btn-quality" class="hud-btn" title="Qualidade Gráfica (G)">⚙️ Qualidade: Média</button>
+      <button id="btn-clipboard" class="hud-btn" title="Prancheta de Regras (Tab)">
+        📋 Regras &amp; Rádio <kbd>Tab</kbd>
+      </button>
+      <button id="btn-cam" class="hud-btn" title="Alternar Ângulo Rápido (C)">
+        📷 Ângulo <kbd>C</kbd>
+      </button>
+      <button id="btn-hud-fullscreen" class="hud-btn icon-only" title="Tela Cheia (F11)">⛶</button>
+      <button id="btn-mute" class="hud-btn icon-only" title="Som (M)">🔊</button>
+      <button id="btn-hud-quit" class="hud-btn quit-btn" title="Sair para a Área de Trabalho">🚪 Sair</button>
+    </div>
+  </header>
+
+  <!-- STATUS RÁPIDO DO VEÍCULO ATUAL (OBSERVAÇÃO VISUAL) -->
+  <aside id="car-status-chip" class="hidden">
+    <div class="chip-title">CARRO NA CANCELA</div>
+    <div id="car-model-info">Carregando...</div>
+    <div class="chip-hint">Ande com <b>WASD</b>, use <b>C</b> p/ ângulos ou <b>F</b> p/ lanterna.</div>
+  </aside>
+
+  <!-- DOCUMENTO DO MOTORISTA (CARTÃO DE IDENTIFICAÇÃO) -->
+  <aside id="doc-card" class="hidden">
+    <div class="doc-header">
+      <span>🪪 IDENTIFICAÇÃO / CNH</span>
+      <button id="btn-close-doc" class="mini-close">✕</button>
+    </div>
+    <div class="doc-body">
+      <div id="doc-portrait" class="doc-portrait"></div>
+      <div class="doc-fields">
+        <div class="doc-row"><span>Nome:</span><strong id="doc-name">—</strong></div>
+        <div class="doc-row"><span>Placa Reg.:</span><strong id="doc-plate" class="mono">—</strong></div>
+        <div class="doc-row"><span>Acesso:</span><strong id="doc-claim">—</strong></div>
+        <div class="doc-row"><span>Destino:</span><strong id="doc-dest">—</strong></div>
+      </div>
+    </div>
+    <div class="doc-tip">Compare a <b>foto</b> e a <b>placa</b> com o motorista e o carro 3D!</div>
+  </aside>
+
+  <!-- BALÃO DE DIÁLOGO DO MOTORISTA -->
+  <section id="dialogue-box" class="hidden">
+    <div class="dialogue-speaker">
+      <span id="dialogue-name">Motorista</span>
+      <span id="dialogue-tag" class="tag">Na janela</span>
+    </div>
+    <p id="dialogue-text">...</p>
+  </section>
+
+  <!-- FEEDBACK / RESULTADO DA DECISÃO -->
+  <div id="feedback-banner" class="hidden">
+    <div id="feedback-title">Resultado</div>
+    <div id="feedback-desc">Detalhes</div>
+  </div>
+
+  <!-- CONTROLES TOUCH MOBILE (exibidos automaticamente apenas em celulares/tablets) -->
+  <div id="mobile-joy-base" class="hidden" aria-hidden="true">
+    <div id="mobile-joy-knob"></div>
+  </div>
+  <button id="btn-mobile-zoom" class="mobile-zoom-btn hidden" title="Segurar p/ Zoom">🔍 Zoom</button>
+
+  <!-- BARRA INFERIOR DE AÇÕES -->
+  <footer id="action-bar" class="hidden">
+    <div class="action-group">
+      <button id="act-talk" class="act-btn"><kbd>1</kbd> 🗣️ Falar &amp; Doc</button>
+      <button id="act-lights" class="act-btn"><kbd>2</kbd> 💡 Ordem: Farol/Pisca</button>
+      <button id="act-windows" class="act-btn"><kbd>3</kbd> 🪟 Ordem: Vidro/Luz</button>
+      <button id="act-trunk" class="act-btn"><kbd>4</kbd> 🧰 Abrir Porta-Malas</button>
+      <button id="act-flash" class="act-btn"><kbd>F</kbd> 🔦 Lanterna</button>
+    </div>
+    <div class="decision-group">
+      <button id="act-approve" class="decision-btn approve"><kbd>Q</kbd> ✅ LIBERAR</button>
+      <button id="act-deny" class="decision-btn deny"><kbd>X</kbd> 🚨 BARRAR</button>
+    </div>
+  </footer>
+
+  <!-- PRANCHETA DE REGRAS, RUAS VÁLIDAS E BOLETIM DO RÁDIO -->
+  <div id="clipboard-modal" class="modal hidden">
+    <div class="clipboard-paper">
+      <div class="clip-top"></div>
+      <div class="clip-header">
+        <div>
+          <h2>📋 PRANCHETA DA GUARITA</h2>
+          <p id="clip-day-title">Turno 1 — Morro Vila do Sol</p>
+        </div>
+        <button id="btn-close-clip" class="close-btn">Fechar <kbd>Tab</kbd></button>
+      </div>
+
+      <div class="clip-grid">
+        <div class="clip-section">
+          <h3>📜 Regras Obrigatórias</h3>
+          <ul id="clip-rules-list"></ul>
+
+          <h3>🏷️ Selo de Morador Válido</h3>
+          <div class="sticker-sample">
+            <span class="sticker-badge">VILA DO SOL • MORADOR 2026</span>
+            <small>Verde com borda amarela no canto do para-brisa. Visitantes e entregas não precisam de adesivo, mas precisam citar rua válida.</small>
+          </div>
+        </div>
+
+        <div class="clip-section">
+          <h3>🗺️ Ruas Oficiais da Vila do Sol</h3>
+          <ul id="clip-streets-list" class="streets-list"></ul>
+
+          <h3>📻 Boletim de Alerta no Rádio</h3>
+          <div id="clip-wanted-list" class="wanted-list"></div>
+        </div>
+      </div>
+
+      <div class="clip-footer">
+        <strong>Itens Proibidos no Porta-Malas:</strong> Maleta de escuta (LED vermelho), Drone espião preto, Pilha de placas clonadas, Rádio codificado rival.
+      </div>
+    </div>
+  </div>
+
+  <!-- TELA INICIAL -->
+  <div id="start-screen" class="overlay-screen">
+    <div class="hero-card">
+      <div class="hero-badge">RIO DE JANEIRO • SIMULADOR 3D DE INSPEÇÃO</div>
+      <h1>PORTEIRO DO MORRO</h1>
+      <p class="hero-sub">
+        Você controla a cancela de acesso da comunidade <b>Vila do Sol</b>.
+        Inspecione cada carro em 3D, faça cumprir o protocolo da entrada e desmascare
+        <b>infiltrados disfarçados</b> antes de liberar a subida!
+      </p>
+
+      <div class="controls-preview">
+        <div><b>WASD + Mouse</b><span>Andar e olhar em 3D (ou clique em <b>C</b> para ângulos prontos)</span></div>
+        <div><b>1 • 2 • 3 • 4</b><span>Pedir documento, ordenar farol/vidro e abrir porta-malas</span></div>
+        <div><b>F / Z / Tab</b><span>Lanterna, Zoom de inspeção e Prancheta de Regras</span></div>
+        <div><b>Q / X</b><span>Liberar a cancela ou Barrar &amp; acionar o alerta</span></div>
+      </div>
+
+      <button id="btn-start-game" class="primary-cta">INICIAR PLANTÃO</button>
+      <div class="start-secondary-actions">
+        <button id="btn-fullscreen" class="secondary-cta">🖥️ Alternar Tela Cheia (F11)</button>
+        <button id="btn-quit-desktop" class="secondary-cta danger">🚪 Sair do Jogo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TELA DE BRIEFING / RESUMO DE TURNO -->
+  <div id="shift-modal" class="overlay-screen hidden">
+    <div class="hero-card compact">
+      <div id="shift-badge" class="hero-badge">TURNO 1</div>
+      <h2 id="shift-title">Entardecer Tranquilo</h2>
+      <p id="shift-desc" class="hero-sub"></p>
+      <div id="shift-stats" class="shift-stats hidden"></div>
+      <button id="btn-shift-continue" class="primary-cta">COMEÇAR TURNO</button>
+    </div>
+  </div>
+
+  <!-- MENU DE CONFIGURAÇÕES / PAUSA (ESC ou Voltar no Android) -->
+  <div id="settings-modal" class="overlay-screen hidden">
+    <div class="settings-card">
+      <div class="settings-header">
+        <div>
+          <div class="hero-badge">PAUSA</div>
+          <h2>Configurações</h2>
+        </div>
+        <button id="btn-close-settings" class="close-btn">Voltar ao Jogo <kbd>ESC</kbd></button>
+      </div>
+
+      <div class="settings-list">
+        <div class="setting-row">
+          <label for="set-quality">Qualidade Gráfica</label>
+          <select id="set-quality">
+            <option value="low">Baixa (Mais leve / Fria)</option>
+            <option value="medium">Média (Equilibrada)</option>
+            <option value="high">Alta (Visual Máximo)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <label for="set-fps">Limite de FPS (Temperatura)</label>
+          <select id="set-fps">
+            <option value="30">30 FPS (Super Frio / Bateria)</option>
+            <option value="60" selected>60 FPS (Recomendado)</option>
+            <option value="0">Ilimitado (Máximo)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <label for="set-sens">Sensibilidade da Câmera <span id="set-sens-val">1.0x</span></label>
+          <input id="set-sens" type="range" min="0.5" max="2.0" step="0.1" value="1.0" />
+        </div>
+
+        <div class="setting-row">
+          <label for="set-vol">Volume Geral <span id="set-vol-val">90%</span></label>
+          <input id="set-vol" type="range" min="0" max="100" step="5" value="90" />
+        </div>
+
+        <div class="setting-row toggle-row">
+          <label for="set-baile">Som do Baile da Vila</label>
+          <input id="set-baile" type="checkbox" checked />
+        </div>
+
+        <div class="setting-row toggle-row">
+          <label for="set-mute">Silenciar Tudo (Mudo)</label>
+          <input id="set-mute" type="checkbox" />
+        </div>
+      </div>
+
+      <div class="settings-actions">
+        <button id="btn-set-resume" class="primary-cta">CONTINUAR</button>
+        <button id="btn-set-restart" class="secondary-cta">🔄 Reiniciar Turno</button>
+        <button id="btn-set-quit" class="secondary-cta danger">🚪 Sair do Jogo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js 100% Local (Pipeline Direto Ultra-Rápido) -->
+  <script src="vendor/three.min.js"></script>
+
+  <script src="js/audio.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/vehicle.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
